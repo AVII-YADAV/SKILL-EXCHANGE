@@ -1,0 +1,202 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  bio       String?
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Teaching skills
+  teachingSkills TeachingSkill[]
+
+  // Learning skills
+  learningSkills LearningSkill[]
+
+  // Availability
+  availabilitySlots AvailabilitySlot[]
+
+  // Sessions
+  teacherSessions Session[] @relation("TeacherSessions")
+  studentSessions Session[] @relation("StudentSessions")
+
+  // Ratings
+  givenRatings   Rating[] @relation("GivenRatings")
+  receivedRatings Rating[] @relation("ReceivedRatings")
+
+  // Credits
+  creditBalance Int @default(100)
+  creditTransactions CreditTransaction[]
+
+  @@map("users")
+}
+
+model Skill {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String
+  category    String
+  difficulty  SkillDifficulty
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  teachingSkills TeachingSkill[]
+  learningSkills LearningSkill[]
+  sessions Session[]
+
+  @@map("skills")
+}
+
+model TeachingSkill {
+  id        String   @id @default(cuid())
+  userId    String
+  skillId   String
+  level     SkillLevel
+  hourlyRate Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillId])
+  @@map("teaching_skills")
+}
+
+model LearningSkill {
+  id        String   @id @default(cuid())
+  userId    String
+  skillId   String
+  level     SkillLevel
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillId])
+  @@map("learning_skills")
+}
+
+model AvailabilitySlot {
+  id        String   @id @default(cuid())
+  userId    String
+  dayOfWeek Int      // 0-6 (Sunday-Saturday)
+  startTime String   // HH:MM format
+  endTime   String   // HH:MM format
+  timezone  String   @default("UTC")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("availability_slots")
+}
+
+model Session {
+  id          String        @id @default(cuid())
+  teacherId   String
+  studentId   String
+  skillId     String
+  startTime   DateTime
+  endTime     DateTime
+  status      SessionStatus @default(SCHEDULED)
+  credits     Int
+  meetingUrl  String?
+  notes       String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  // Relations
+  teacher User @relation("TeacherSessions", fields: [teacherId], references: [id])
+  student User @relation("StudentSessions", fields: [studentId], references: [id])
+  skill   Skill @relation(fields: [skillId], references: [id])
+
+  // Related data
+  ratings Rating[]
+  creditTransactions CreditTransaction[]
+
+  @@map("sessions")
+}
+
+model Rating {
+  id        String   @id @default(cuid())
+  sessionId String
+  fromUserId String
+  toUserId   String
+  rating     Int     // 1-5 stars
+  comment    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  fromUser  User    @relation("GivenRatings", fields: [fromUserId], references: [id])
+  toUser    User    @relation("ReceivedRatings", fields: [toUserId], references: [id])
+
+  @@unique([sessionId, fromUserId])
+  @@map("ratings")
+}
+
+model CreditTransaction {
+  id        String            @id @default(cuid())
+  userId    String
+  type      TransactionType
+  amount    Int
+  balance   Int
+  sessionId String?
+  description String
+  createdAt DateTime          @default(now())
+
+  // Relations
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session Session? @relation(fields: [sessionId], references: [id])
+
+  @@map("credit_transactions")
+}
+
+enum SkillDifficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum SessionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum TransactionType {
+  EARNED
+  SPENT
+  REFUNDED
+  TOPUP
+}
